@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Predictive Maintenance Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="bg-glow bg-glow-a"></div>
+  <div class="bg-glow bg-glow-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <div>
+        <h1>Predictive Maintenance Console</h1>
+        <p>AI4I 2020 &middot; Decision Tree diagnostics</p>
+      </div>
+    </div>
+    <div class="status-pill" id="apiStatus"><span class="dot"></span><span id="apiStatusText">Connecting&hellip;</span></div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Modes">
+    <button type="button" role="tab" class="tab active" data-tab="manual" aria-selected="true">Manual</button>
+    <button type="button" role="tab" class="tab" data-tab="batch" aria-selected="false">Batch File</button>
+    <button type="button" role="tab" class="tab" data-tab="live" aria-selected="false">Live Stream <span class="live-dot" id="tabLiveDot"></span></button>
+  </nav>
+
+  <div class="view" id="view-manual">
+  <div class="alert-banner" id="alertBanner" role="alert" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 6 1 6h-2l1-6Zm0 9.5a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Z" fill="currentColor"/></svg>
+    <div>
+      <strong>Machine failure predicted</strong>
+      <span id="alertBannerText">Immediate inspection recommended.</span>
+    </div>
+  </div>
+
+  <main class="layout">
+    <!-- INPUTS -->
+    <section class="card inputs" aria-labelledby="inputsTitle">
+      <div class="card-head">
+        <h2 id="inputsTitle">Telemetry Input</h2>
+        <div class="presets" role="group" aria-label="Sample presets">
+          <button type="button" class="chip" data-preset="normal">Normal Operation</button>
+          <button type="button" class="chip" data-preset="overstrain">High Torque Overstrain</button>
+          <button type="button" class="chip" data-preset="heat">Heat Dissipation Risk</button>
+          <button type="button" class="chip" data-preset="wear">Tool Wear-out</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Machine Type</label>
+        <div class="segmented" id="typeToggle" role="radiogroup" aria-label="Machine type">
+          <button type="button" role="radio" aria-checked="false" data-type="L">L <small>Low</small></button>
+          <button type="button" role="radio" aria-checked="true" data-type="M" class="active">M <small>Medium</small></button>
+          <button type="button" role="radio" aria-checked="false" data-type="H">H <small>High</small></button>
+        </div>
+      </div>
+
+      <div class="field" data-field="air">
+        <div class="field-row">
+          <label for="air_num" class="field-label">Air temperature</label>
+          <div class="num-wrap"><input type="number" id="air_num" step="0.1" min="295.3" max="304.5"><span>K</span></div>
+        </div>
+        <input type="range" id="air_rng" min="295.3" max="304.5" step="0.1" aria-label="Air temperature slider">
+      </div>
+
+      <div class="field" data-field="proc">
+        <div class="field-row">
+          <label for="proc_num" class="field-label">Process temperature</label>
+          <div class="num-wrap"><input type="number" id="proc_num" step="0.1" min="305.7" max="313.8"><span>K</span></div>
+        </div>
+        <input type="range" id="proc_rng" min="305.7" max="313.8" step="0.1" aria-label="Process temperature slider">
+      </div>
+
+      <div class="field" data-field="rpm">
+        <div class="field-row">
+          <label for="rpm_num" class="field-label">Rotational speed</label>
+          <div class="num-wrap"><input type="number" id="rpm_num" step="1" min="1168" max="2886"><span>rpm</span></div>
+        </div>
+        <input type="range" id="rpm_rng" min="1168" max="2886" step="1" aria-label="Rotational speed slider">
+      </div>
+
+      <div class="field" data-field="torque">
+        <div class="field-row">
+          <label for="torque_num" class="field-label">Torque</label>
+          <div class="num-wrap"><input type="number" id="torque_num" step="0.1" min="3.8" max="76.6"><span>Nm</span></div>
+        </div>
+        <input type="range" id="torque_rng" min="3.8" max="76.6" step="0.1" aria-label="Torque slider">
+      </div>
+
+      <div class="field" data-field="wear">
+        <div class="field-row">
+          <label for="wear_num" class="field-label">Tool wear</label>
+          <div class="num-wrap"><input type="number" id="wear_num" step="1" min="0" max="253"><span>min</span></div>
+        </div>
+        <input type="range" id="wear_rng" min="0" max="253" step="1" aria-label="Tool wear slider">
+      </div>
+
+      <div class="field flags">
+        <div class="field-row">
+          <label class="field-label">Failure mode flags <small>(diagnostic inputs)</small></label>
+        </div>
+        <div class="flag-grid" id="flagGrid">
+          <button type="button" class="flag" data-flag="twf" aria-pressed="false" title="Tool wear failure">TWF</button>
+          <button type="button" class="flag" data-flag="hdf" aria-pressed="false" title="Heat dissipation failure">HDF</button>
+          <button type="button" class="flag" data-flag="pwf" aria-pressed="false" title="Power failure">PWF</button>
+          <button type="button" class="flag" data-flag="osf" aria-pressed="false" title="Overstrain failure">OSF</button>
+          <button type="button" class="flag" data-flag="rnf" aria-pressed="false" title="Random failure">RNF</button>
+        </div>
+        <p class="hint">The trained model relies heavily on these flags. Leave them off to evaluate sensors alone; the rule alerts below still check physical limits.</p>
+      </div>
+
+      <button type="button" class="run-btn" id="runBtn">
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="run-label">Run Diagnostics</span>
+      </button>
+      <p class="error" id="errorMsg" role="alert" hidden></p>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="results">
+      <div class="card live" aria-labelledby="liveTitle">
+        <h2 id="liveTitle">Live Engineered Metrics</h2>
+        <div class="metrics">
+          <div class="metric">
+            <span class="metric-label">Power</span>
+            <span class="metric-value"><span id="m_power">0</span><small>W</small></span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Temp difference</span>
+            <span class="metric-value"><span id="m_temp">0</span><small>K</small></span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Overstrain</span>
+            <span class="metric-value"><span id="m_over">0</span><small>min&middot;Nm</small></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card verdict" id="verdictCard" data-state="idle" aria-live="polite">
+        <div class="gauge-wrap">
+          <svg class="gauge" viewBox="0 0 180 180" role="img" aria-label="Failure probability gauge">
+            <defs>
+              <linearGradient id="gaugeOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+              <linearGradient id="gaugeWarn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+              <linearGradient id="gaugeBad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
+            </defs>
+            <circle class="gauge-track" cx="90" cy="90" r="72"/>
+            <circle class="gauge-bar" id="gaugeBar" cx="90" cy="90" r="72" transform="rotate(-90 90 90)"/>
+          </svg>
+          <div class="gauge-center">
+            <span class="gauge-num"><span id="gaugeNum">--</span><small>%</small></span>
+            <span class="gauge-cap">failure<br>probability</span>
+          </div>
+        </div>
+
+        <div class="verdict-body">
+          <span class="risk-badge" id="riskBadge">Awaiting run</span>
+          <h3 id="verdictTitle">No diagnostics yet</h3>
+          <p id="verdictSub">Adjust the telemetry and press <em>Run Diagnostics</em>.</p>
+          <ul class="recs" id="recList"></ul>
+          <div class="rule-alerts" id="ruleAlerts" hidden>
+            <h4>Rule alerts</h4>
+            <ul id="ruleList"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="card history" aria-labelledby="histTitle">
+        <div class="card-head">
+          <h2 id="histTitle">Recent Diagnostics</h2>
+          <button type="button" class="link-btn" id="clearHistory">Clear</button>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Type</th><th>Air K</th><th>Proc K</th><th>RPM</th><th>Torque</th><th>Wear</th><th>Flags</th><th>Prob.</th><th>Result</th></tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr class="empty-row"><td colspan="10">No diagnostics run yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  </div>
+
+  <!-- ================= BATCH FILE ================= -->
+  <div class="view" id="view-batch" hidden>
+    <div class="wrap">
+      <section class="card">
+        <div class="card-head"><h2>Load Telemetry File</h2></div>
+        <label class="dropzone" id="dropzone" for="batchFile">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0-12 4 4m-4-4L8 7M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <strong id="dropTitle">Drop a CSV here or click to browse</strong>
+          <span id="dropSub">Columns: Type, Air temperature [K], Process temperature [K], Rotational speed [rpm], Torque [Nm], Tool wear [min]. Flag columns (TWF&hellip;RNF) are optional. Up to 20,000 rows.</span>
+          <input type="file" id="batchFile" accept=".csv,text/csv,text/plain" hidden>
+        </label>
+        <div class="batch-actions">
+          <a class="btn-ghost" href="/static/sample_input.csv" download="sample_input.csv">Download sample CSV</a>
+          <button type="button" class="btn-primary" id="downloadResults" disabled>Download results CSV</button>
+        </div>
+        <p class="error" id="batchError" role="alert" hidden></p>
+      </section>
+
+      <section class="card" id="batchSummaryCard" hidden>
+        <div class="card-head"><h2>Summary</h2></div>
+        <div class="stat-grid" id="batchStats"></div>
+        <p class="hint" id="batchNote"></p>
+      </section>
+
+      <section class="card" id="batchTableCard" hidden>
+        <div class="card-head row">
+          <h2>Results</h2>
+          <select id="batchFilter" class="select" aria-label="Filter results">
+            <option value="all">All rows</option>
+            <option value="Critical">Predicted failures</option>
+            <option value="Warning">Warnings</option>
+            <option value="Low">Normal</option>
+          </select>
+        </div>
+        <div class="table-scroll tall">
+          <table id="batchTable">
+            <thead><tr><th>ID</th><th>Type</th><th>Air K</th><th>Proc K</th><th>RPM</th><th>Torque</th><th>Wear</th><th>Power W</th><th>Result</th><th>Prob.</th><th>Rule alerts</th></tr></thead>
+            <tbody id="batchBody"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="batchShown"></p>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= LIVE STREAM ================= -->
+  <div class="view" id="view-live" hidden>
+    <div class="alert-banner" id="liveBanner" role="alert" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 6 1 6h-2l1-6Zm0 9.5a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Z" fill="currentColor"/></svg>
+      <div><strong>Live failure alert</strong><span id="liveBannerText"></span></div>
+    </div>
+    <div class="layout live-layout">
+      <section class="card">
+        <div class="card-head"><h2>Live Data Source</h2></div>
+        <div class="field">
+          <label class="field-label" for="liveScenario">Simulator scenario</label>
+          <select id="liveScenario" class="select full">
+            <option value="auto">Realistic (occasional faults)</option>
+            <option value="stress">Stress test (frequent faults)</option>
+            <option value="normal">Healthy machine only</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="liveInterval">Update interval</label>
+          <select id="liveInterval" class="select full">
+            <option value="0.5">0.5 seconds</option>
+            <option value="1" selected>1 second</option>
+            <option value="2">2 seconds</option>
+            <option value="5">5 seconds</option>
+          </select>
+        </div>
+        <button type="button" class="run-btn" id="liveBtn"><span class="spinner" aria-hidden="true"></span><span class="run-label">Start Live Stream</span></button>
+        <div class="live-stats">
+          <div><span>Readings</span><b id="lsCount">0</b></div>
+          <div><span>Warnings</span><b id="lsWarn">0</b></div>
+          <div><span>Failures</span><b id="lsFail">0</b></div>
+        </div>
+        <details class="device-box">
+          <summary>Send data from a real device</summary>
+          <p class="hint">POST readings to this server and they appear here instantly. Flags are derived from sensor rules when omitted.</p>
+          <pre id="curlSnippet" class="code"></pre>
+        </details>
+      </section>
+
+      <section class="results">
+        <div class="card verdict live-now" id="liveNow" data-state="idle">
+          <div class="live-now-main">
+            <span class="risk-badge" id="liveBadge">Not streaming</span>
+            <div class="live-prob"><span id="liveProb">--</span><small>% failure probability</small></div>
+            <p class="hint" id="liveMeta">Press Start to begin receiving readings.</p>
+          </div>
+          <div class="live-values" id="liveValues">
+            <div><span>Air</span><b data-k="air">--</b><small>K</small></div>
+            <div><span>Process</span><b data-k="proc">--</b><small>K</small></div>
+            <div><span>Speed</span><b data-k="rpm">--</b><small>rpm</small></div>
+            <div><span>Torque</span><b data-k="torque">--</b><small>Nm</small></div>
+            <div><span>Tool wear</span><b data-k="wear">--</b><small>min</small></div>
+            <div><span>Power</span><b data-k="power">--</b><small>W</small></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="chart-head"><h2>Failure probability</h2><span class="legend"><i class="lg-ok"></i>Low <i class="lg-warn"></i>Warning <i class="lg-bad"></i>Critical</span></div>
+          <canvas id="chartProb" class="chart" aria-label="Failure probability over time"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-head"><h2>Power [W]</h2><span class="legend"><i class="lg-band"></i>Safe band 3,500&ndash;9,000 W</span></div>
+          <canvas id="chartPower" class="chart" aria-label="Power over time"></canvas>
+        </div>
+
+        <div class="card history">
+          <div class="card-head row"><h2>Live Event Log</h2><button type="button" class="link-btn" id="clearLive">Clear</button></div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Time</th><th>Source</th><th>Type</th><th>RPM</th><th>Torque</th><th>Wear</th><th>Power W</th><th>Prob.</th><th>Status</th><th>Alerts</th></tr></thead>
+              <tbody id="liveBody"><tr class="empty-row"><td colspan="10">Waiting for data.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot">Decision Tree (random_state=42) trained on ai4i2020.csv &middot; For demonstration of predictive maintenance workflows.</footer>
+
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/batch.js"></script>
+  <script src="/static/js/live.js"></script>
+</body>
+</html>
